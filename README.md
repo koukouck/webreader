@@ -2,6 +2,9 @@
 
 轻量的 PC 浏览器端电子书阅读器。支持沉浸式阅读、灵活的排版调节以及流畅的翻页动画特效。适合Windows、MacOS、Linux操作。
 
+<p align="center">
+  📱 <b>移动端推荐：<a href="https://github.com/koukouck/guji-reader">安卓端古籍阅读器</a></b>
+</p>
 
 ## ✨ 特点
 

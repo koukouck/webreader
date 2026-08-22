@@ -18,26 +18,26 @@
 
  ----------------------------------------------------------------------
 
-## 推荐阅读
+## 	🔥 推荐阅读
 
 [《为什么会有人类》](https://freeskyz.saganlu.win/go/mankind) (2023年1月20日)&emsp;/[《为什么要救度众生》](https://freeskyz.saganlu.win/go/save) (2023年4月17日)&emsp;/[《为什么人类是迷的社会》](https://freeskyz.saganlu.win/go/society) (2024年9月30日)
 
 
-## 推荐电子书 
+## 	🔥 推荐电子书 
 
 《共产主义终极目的》https://github.com/goodcba/GCC
 
 《魔鬼在统治着我们的世界》https://github.com/gofun72/telove/blob/master/魔鬼在统治着我们的世界.epub
 
 
-## 更多电子书下载
+## 	🔗 更多电子书下载
 
 翻墙部落https://github.com/osurf/szdy
 
 禁书免翻墙下载https://github.com/xijinping0/gfw-breaker-books
 
 
-## 浏览真实信息
+## 	🔗 浏览真实信息
 
 令人震惊的真相https://github.com/1992513/www/blob/master/README.md?w#1
 

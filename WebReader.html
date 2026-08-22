@@ -1,0 +1,1954 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+        :root {
+            /* 页面基础配色与变量 */
+            --bg: #0d0e12;              /* 页面整体背景颜色 */
+            --text: #d7dde8;            /* 顶部标题栏字体（以及大部分全局正文/标题）使用的就是这个变量 */
+            --header: rgba(109, 116, 135, 0.75); /* 顶部标题栏背景色（带透明度的毛玻璃效果） */
+            --drawer-bg: rgba(89, 97, 121, 0.92); /* 侧边栏/设置抽屉（Drawer）的背景颜色 */
+            --card-bg: rgba(255, 255, 255, 0.04); /* 设置界面中各功能卡片/按钮的背景色 */
+            --card-border: rgba(255, 255, 255, 0.08); /* 设置界面卡片与分隔线的边框颜色 */
+            --accent: #a777e3;          /* 主题强调色（用于图标、高亮按钮、选中状态等） */
+            --accent-hover: #b88bf5;    /* 主题强调色悬停效果（鼠标移上去时的颜色） */
+            --accent-glow: rgba(167, 119, 227, 0.25); /* 强调色的外发光/阴影滤镜颜色 */
+        
+            /* 阅读排版与布局参数 */
+            --font-size: 36.90px;       /* 阅读区域正文字号大小 */
+            --line-height: 1.289;       /* 正文行高比例（决定行与行之间的间距） */
+            --letter-spacing: 0px;      /* 文字字间距 */
+            --side-padding: 3px;        /* 横排阅读时的左右两侧边距 */
+            --v-padding-top: 3px;       /* 竖排阅读时的顶部内边距 */
+            --v-padding-bottom: 5px;    /* 竖排阅读时的底部内边距 */
+        
+            /* 系统与界面控件配置 */
+            --brightness-mask: 0;       /* 夜间护眼/亮度调节遮罩层的透明度 (0 ~ 1) */
+            --progress-color: #a777e3;  /* 页面底部阅读进度条的填充颜色 */
+            --custom-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; /* 默认阅读字体族 */
+        }
+        
+        * {
+            box-sizing: border-box;
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 滚动条美化 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--custom-font);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background-color: var(--bg) !important;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: background-color 0.3s ease;
+        }
+
+        /* 提示 Toast */
+        #tip {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(28, 30, 38, 0.9);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: var(--accent);
+            border: 1px solid var(--accent);
+            min-width: 90px;
+            height: 90px;
+            padding: 0 15px;
+            border-radius: 45px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 600;
+            z-index: 30000;
+            pointer-events: none;
+            white-space: nowrap;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 20px var(--accent-glow);
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        #note-area, .v-chunk {
+            break-inside: avoid-column;
+            page-break-inside: avoid;
+            column-fill: auto;
+            box-sizing: border-box;
+        }
+        
+        #note-area div, .v-chunk div {
+            break-inside: avoid;
+        }
+
+        #br-mask {
+            position: fixed;
+            inset: 0;
+            background: black;
+            pointer-events: none;
+            z-index: 10000;
+            opacity: var(--brightness-mask);
+        }
+
+        /* 底部进度条组件 */
+        #prog-container {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100vw;
+            height: 20px;
+            z-index: 10500;
+            cursor: pointer;
+            background: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #read-progress-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 3px;
+            background: var(--accent);
+            width: 0%;
+            box-shadow: 0 0 10px var(--accent-glow);
+            transition: width 0.15s ease-out;
+            border-radius: 0 2px 2px 0;
+        }
+        /* 竖排模式下，将进度条的起点改为屏幕右侧 */
+        #read-progress-bar.v-mode-bar {
+            left: auto !important;
+            right: 0 !important;
+            border-radius: 2px 0 0 2px !important;
+        }
+
+        /* 顶部导航栏 */
+        .header {
+            height: 45px;
+            background: var(--header);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            border-bottom: 1px solid var(--card-border);
+            z-index: 10000;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+        }
+        .header.ui-hidden {
+            transform: translateY(-100%);
+        }
+        .menu-btn {
+            font-size: 20px;
+            color: var(--accent);
+            cursor: pointer;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            transition: all 0.2s;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--card-border);
+        }
+        .menu-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            transform: scale(1.05);
+        }
+        .title-wrapper {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            padding: 0 15px;
+            border-radius: 8px;
+            transition: background 0.2s;
+        }
+        .title-wrapper:hover {
+            background: rgba(255, 255, 255, 0.04);
+        }
+        .title {
+            font-size: 24px;
+            color: #f2f4f4;
+            letter-spacing: 1.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            opacity: 0.9;
+        }
+
+        .header-right {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            position: relative;
+        }
+        #prog-percent {
+            font-size: 13px;
+            color: var(--accent);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 6px 12px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--card-border);
+            transition: all 0.2s;
+        }
+        #prog-percent:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: var(--accent);
+        }
+
+        /* 搜索面板 */
+        #search-panel {
+            position: fixed;
+            inset: 0;
+            background: rgba(13, 14, 18, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            z-index: 15000;
+            display: none;
+            flex-direction: column;
+            padding: 30px;
+            box-sizing: border-box;
+            width: 100%;
+            height: 100%;
+            animation: fadeIn 0.25s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .search-header {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            align-items: center;
+        }
+        #search-input {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--card-border);
+            color: #fff;
+            padding: 12px 18px;
+            border-radius: 10px;
+            font-size: 15px;
+            transition: all 0.2s;
+        }
+        #search-input:focus {
+            border-color: var(--accent);
+            background: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 0 15px var(--accent-glow);
+        }
+        .search-btn {
+            padding: 12px 20px;
+            background: var(--accent);
+            color: #000;
+            font-weight: 600;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+            font-size: 14px;
+        }
+        .search-btn:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+        .close-btn {
+            padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            color: #aaa;
+            border-radius: 10px;
+            cursor: pointer;
+            border: 1px solid var(--card-border);
+            transition: all 0.2s;
+        }
+        .close-btn:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.1);
+        }
+        .search-results {
+            flex: 1;
+            overflow-y: auto;
+            max-width: 800px;
+            width: 100%;
+            margin: 0 auto;
+            padding-right: 10px;
+        }
+        .result-item {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--card-border);
+            font-size: 15px;
+            color: #ccc;
+            line-height: 1.6;
+            cursor: pointer;
+            border-radius: 8px;
+            margin-bottom: 6px;
+            transition: all 0.15s;
+            background: rgba(255, 255, 255, 0.02);
+        }
+        .result-item:hover {
+            background: rgba(255, 255, 255, 0.06);
+            transform: translateX(4px);
+        }
+        .result-item b {
+            color: var(--accent);
+            background: rgba(167, 119, 227, 0.15);
+            padding: 2px 4px;
+            border-radius: 4px;
+        }
+        .result-meta {
+            color: #888;
+            font-size: 12px;
+            margin-top: 6px;
+            display: block;
+            font-family: monospace;
+        }
+        .highlight-flash {
+            background: var(--accent) !important;
+            color: #000 !important;
+            padding: 2px 4px;
+            border-radius: 4px;
+            box-shadow: 0 0 12px var(--accent);
+            transition: 0.4s;
+        }
+
+        /* 视口与核心阅读区域 */
+        #viewport {
+            flex: 1;
+            width: 100%;
+            overflow: hidden;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            margin-top: 45px;
+            cursor: grab;
+        }
+        #viewport:active {
+            cursor: grabbing;
+        }
+
+        body.fullscreen #viewport {
+            margin-top: 0 !important;
+        }
+
+        body.fullscreen #note-area:not(.v-mode) {
+            padding-top: 0 !important;
+        }
+
+        #note-area.v-mode {
+            writing-mode: vertical-rl;
+            -webkit-writing-mode: vertical-rl;
+            padding-top: var(--v-padding-top);
+            padding-bottom: var(--v-padding-bottom);
+            padding-left: 0px !important;
+            padding-right: 0px !important;
+            margin-right: 0px !important;
+            overflow-x: auto;
+            overflow-y: hidden;
+            column-fill: auto;
+            box-sizing: border-box;
+        }
+
+        body.fullscreen #note-area.v-mode {
+            padding-top: var(--v-padding-top) !important;
+            padding-bottom: var(--v-padding-bottom) !important;
+        }
+
+        #note-area {
+            width: 100%;
+            height: 100%;
+            padding: 0 var(--side-padding) 10px;
+            box-sizing: border-box;
+            transition: background 0.3s;
+            border: none;
+            background: transparent;
+            color: var(--text);
+            outline: none;
+            font-size: var(--font-size);
+            line-height: var(--line-height);
+            letter-spacing: var(--letter-spacing);
+            text-align: justify;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            overflow-y: auto;
+            overflow-x: hidden;
+            transform: translate3d(0, 0, 0);
+            -webkit-transform: translate3d(0, 0, 0);
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            font-family: inherit;
+        }
+
+        .v-chunk {
+            box-sizing: border-box;
+        }
+
+        /* 侧边设置抽屉 Drawer */
+        .drawer {
+            position: fixed;
+            top: 0;
+            left: -340px;
+            width: 320px;
+            height: 100%;
+            background: var(--drawer-bg);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            transition: left 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 20000;
+            padding: 24px 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            color: #eee;
+            box-shadow: 10px 0 30px rgba(0, 0, 0, 0.5);
+            border-right: 1px solid var(--card-border);
+        }
+        .drawer.open {
+            left: 0;
+        }
+
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: transparent !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            z-index: 19999;
+            pointer-events: auto;
+        }
+
+        .drawer-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--card-border);
+        }
+        .drawer-header h3 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 600;
+            color: var(--accent);
+            letter-spacing: 0.5px;
+        }
+
+        /* 分组小标题（颜色稍微调亮） */
+        .option-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #a0a7b4; /* 原 #888，适当提高对比度 */
+            margin: 20px 0 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+        }
+        .option-title::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: var(--card-border);
+            margin-left: 10px;
+        }
+
+        .btn-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        /* 选项按钮文字（颜色稍微调亮） */
+        .mode-btn {
+            padding: 9px 4px;
+            border: 1px solid var(--card-border);
+            background: var(--card-bg);
+            color: #c4c9d4; /* 原 #aaa，轻微调亮 */
+            text-align: center;
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        .mode-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+        }
+        .mode-btn.active {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(167, 119, 227, 0.12);
+            font-weight: 600;
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        /* 设置卡片容器及描述文字（颜色稍微调亮） */
+        .control-group {
+            margin-bottom: 14px;
+            color: #c4c9d4; /* 原 #aaa，轻微调亮 */
+            font-size: 13px;
+            background: var(--card-bg);
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--card-border);
+        }
+        .control-group-title {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+        .control-group b {
+            color: var(--accent);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        /* 范围选择器 Slider 美化 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            border-radius: 2px;
+            background: rgba(255, 255, 255, 0.15);
+            outline: none;
+            margin: 6px 0;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            box-shadow: 0 0 8px var(--accent-glow);
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.25);
+            background: var(--accent-hover);
+        }
+
+        .color-pickers {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            background: var(--card-bg);
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid var(--card-border);
+        }
+        .color-item {
+            text-align: center;
+            font-size: 11px;
+            color: #a0a7b4; /* 原 #888，轻微调亮 */
+        }
+        input[type="color"] {
+            display: block;
+            width: 100%;
+            height: 28px;
+            border: 1px solid var(--card-border);
+            border-radius: 6px;
+            background: none;
+            cursor: pointer;
+            margin-top: 4px;
+            padding: 0;
+        }
+
+        #toast {
+            position: fixed;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.85);
+            color: var(--accent);
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-weight: bold;
+            z-index: 20000;
+            display: none;
+            border: 1px solid var(--accent);
+            text-align: center;
+        }
+
+        /* 侧边栏底部的快捷链接按钮（风格与文字同步调亮） */
+        .menu-link {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: #c4c9d4; /* 原 #aaa，轻微调亮 */
+            margin-top: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            padding: 10px;
+            text-align: center;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+        .menu-link:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: var(--card-border);
+            color: #fff;
+        }
+        .menu-link.primary {
+            background: rgba(167, 119, 227, 0.12);
+            border-color: rgba(167, 119, 227, 0.3);
+            color: var(--accent);
+        }
+        .menu-link.primary:hover {
+            background: rgba(167, 119, 227, 0.2);
+        }
+    </style>
+</head>
+<body>
+
+<div id="br-mask"></div>
+<div id="toast"></div>
+<div id="prog-container" onmousedown="handleDrag(event)">
+    <div id="read-progress-bar"></div>
+</div>
+
+<div class="overlay" id="overlay" onclick="toggleMenu()" style="display: none;"></div>
+
+<div class="header" id="header-bar">
+    <div class="menu-btn" onclick="toggleMenu()">☰</div>
+    <div class="title-wrapper" onclick="triggerOriginalFile()">
+        <div class="title" id="main-title">阅    读</div>
+    </div>
+    <div class="header-right">
+        <div id="prog-percent" onclick="openSearch()">0.0%</div>
+    </div>
+</div>
+
+<div id="search-panel">
+    <div class="search-header">
+        <input type="text" id="search-input" placeholder="输入关键字搜索..." onkeypress="if (event.keyCode == 13) executeSearch();" />
+        <button class="search-btn" onclick="executeSearch()">搜索</button>
+        <button class="close-btn" onclick="closeSearch()">✕</button>
+    </div>
+    <div id="search-results" class="search-results"></div>
+</div>
+
+<div id="viewport"><div id="note-area" contenteditable="false" spellcheck="false"></div></div>
+
+<div class="drawer" id="drawer">
+    <div class="drawer-header">
+        <h3>阅读设置</h3>
+    </div>
+
+    <div class="option-title">内容与排版</div>
+    <div class="menu-link primary" onclick="document.getElementById('file-in').click()">📖 导入 TXT 文档</div>
+    <input type="file" id="file-in" style="display: none" accept=".txt" onchange="importTxt(this)" />
+
+    <div class="menu-link" onclick="document.getElementById('font-in').click()">🔤 加载本地字体 (.ttf/.otf)</div>
+    <input type="file" id="font-in" style="display: none" accept=".ttf,.otf" onchange="loadCustomFont(this)" />
+
+    <div class="menu-link" onclick="toggleVMode()">🔄 切换横排 / 竖排布局</div>
+
+    <div class="option-title">翻页特效</div>
+    <div class="btn-grid">
+        <div class="mode-btn" id="m-drag" onclick="setEffect('drag')">平移</div>
+        <div class="mode-btn" id="m-none" onclick="setEffect('none')">简洁</div>
+        <div class="mode-btn" id="m-flat" onclick="setEffect('flat')">快速</div>
+    </div>
+
+    <div class="option-title">预设主题</div>
+    <div class="btn-grid">
+        <div class="mode-btn" id="t-dark" onclick="setPreset('dark')">暗色</div>
+        <div class="mode-btn" id="t-day" onclick="setPreset('day')">亮色</div>
+        <div class="mode-btn" id="t-custom" onclick="setPreset('custom')">自定义</div>
+    </div>
+
+    <div class="option-title">自定义色彩</div>
+    <div class="color-pickers">
+        <div class="color-item">
+            背景
+            <input type="color" id="p-bg" oninput="updateCustomColor('bg_c', this.value)" />
+        </div>
+        <div class="color-item">
+            文字
+            <input type="color" id="p-tx" oninput="updateCustomColor('tx_c', this.value)" />
+        </div>
+        <div class="color-item">
+            主题
+            <input type="color" id="p-ac" oninput="updateCustomColor('ac_c', this.value)" />
+        </div>
+    </div>
+
+    <div class="option-title">细致调节</div>
+    <div class="control-group">
+        <div class="control-group-title"><span>字号</span><b id="val-sz">35.85</b></div>
+        <input type="range" id="sl-sz" min="10" max="51" value="35.85" step="0.05" oninput="update('sz', this.value)" />
+    </div>
+    <div class="control-group">
+        <div class="control-group-title"><span>行距</span><b id="val-lh">1.259</b></div>
+        <input type="range" id="sl-lh" min="100" max="150" value="126" step="0.1" oninput="update('lh', this.value / 100)" />
+    </div>
+    <div class="control-group">
+        <div class="control-group-title"><span>字距</span><b id="val-ls">0.00</b></div>
+        <input type="range" id="sl-ls" min="-5" max="10" value="0" step="0.01" oninput="update('ls', this.value)" />
+    </div>
+    <div class="control-group">
+        <div class="control-group-title"><span>横排-边距</span><b id="val-pd">3</b></div>
+        <input type="range" id="sl-pd" min="0" max="60" value="3" oninput="update('pd', this.value)" />
+    </div>
+    <div class="control-group">
+        <div class="control-group-title"><span>竖排-顶距</span><b id="val-pt">25</b></div>
+        <input type="range" id="sl-pt" min="0" max="120" value="25" oninput="update('pt', this.value)" />
+    </div>
+    <div class="control-group">
+        <div class="control-group-title"><span>竖排-底距</span><b id="val-pb">25</b></div>
+        <input type="range" id="sl-pb" min="0" max="120" value="25" oninput="update('pb', this.value)" />
+    </div>
+</div>
+
+<script>
+    const area = document.getElementById("note-area"),
+        viewport = document.getElementById("viewport"),
+        header = document.getElementById("header-bar"),
+        progBar = document.getElementById("read-progress-bar"),
+        progTxt = document.getElementById("prog-percent"),
+        toast = document.getElementById("toast");
+
+    let isReadMode = true,
+        isVMode = true,
+        animMode = localStorage.getItem("d_anim") || "drag",
+        isAnimating = false;
+    let isFullScreen = false;
+
+    let rawText = "";
+    let isMouseDown = false;
+    let startX = 0, startY = 0;
+    let initialScrollX = 0, initialScrollY = 0;
+    let isDraggingText = false;
+
+    const CHUNK_SIZE = 4000;
+    let textChunks = [];
+    let activeWindow = [-1, -1];
+    let isVirtualUpdating = false;
+
+    function loadCustomFont(input) {
+        const file = input.files ? input.files[0] : null;
+        if (!file) return;
+        showTip("解析字体中");
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            const fontData = e.target.result;
+            const fontName = "UserFont_" + Date.now();
+            try {
+                localStorage.setItem("d_custom_font_data", fontData);
+                localStorage.setItem("d_custom_font_name", fontName);
+            } catch(err) {
+                console.warn("字体文件过大，未能写入缓存");
+            }
+            applyFont(fontName, fontData);
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function applyFont(fontName, fontDataUrl) {
+        const anchorCharIdx = getTopRightCharIndex();
+        const myFont = new FontFace(fontName, `url(${fontDataUrl})`);
+        myFont.load().then((loadedFont) => {
+            document.fonts.add(loadedFont);
+            document.documentElement.style.setProperty("--custom-font", fontName);
+            showTip("字体已应用");
+            const drawer = document.getElementById("drawer");
+            if (drawer && drawer.classList.contains("open")) toggleMenu();
+            
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    reAnchorToTopRight(anchorCharIdx);
+                });
+            });
+        }).catch(() => showTip("字体加载失败"));
+    }
+
+    viewport.addEventListener("mousedown", (e) => {
+        const drawer = document.getElementById("drawer");
+        const searchPanel = document.getElementById("search-panel");
+        if ((drawer && drawer.classList.contains("open")) || (searchPanel && searchPanel.style.display === "flex")) {
+            return;
+        }
+
+        isMouseDown = true;
+        isDraggingText = false;
+        startX = e.clientX;
+        startY = e.clientY;
+        initialScrollX = area.scrollLeft;
+        initialScrollY = area.scrollTop;
+    });
+
+    window.addEventListener("mousemove", (e) => {
+        if (!isMouseDown) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+            isDraggingText = true;
+        }
+
+        if (isDraggingText) {
+            if (isVMode) {
+                area.scrollLeft = initialScrollX - dx;
+            } else {
+                area.scrollTop = initialScrollY - dy;
+            }
+            updateVirtualWindow();
+            updateProgress();
+        }
+    });
+
+    window.addEventListener("mouseup", (e) => {
+        if (!isMouseDown) return;
+        isMouseDown = false;
+
+        if (isDraggingText) {
+            snapToColumn();
+            return;
+        }
+
+        const drawer = document.getElementById("drawer");
+        const searchPanel = document.getElementById("search-panel");
+        if ((drawer && drawer.classList.contains("open")) || (searchPanel && searchPanel.style.display === "flex")) {
+            return;
+        }
+
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const cx = e.clientX;
+        const cy = e.clientY;
+
+        if (cx > w * 0.33 && cx < w * 0.66 && cy > h * 0.35 && cy < h * 0.65) {
+            toggleFullScreen();
+            return;
+        }
+
+        if (cx > w * 0.66 && cy < h * 0.30) {
+            cyclePresetTheme();
+            return;
+        }
+
+        doMove(cx < w / 2 ? "prev" : "next");
+    });
+
+    function cyclePresetTheme() {
+        const presets = ["dark", "day"];
+        let currentPreset = localStorage.getItem("d_preset") || "dark";
+        let nextIndex = (presets.indexOf(currentPreset) + 1) % presets.length;
+        let nextPreset = presets[nextIndex];
+        setPreset(nextPreset);
+        showTip(presetNames[nextPreset]);
+    }
+
+    window.addEventListener("keydown", (e) => {
+        const drawer = document.getElementById("drawer");
+        const searchPanel = document.getElementById("search-panel");
+        if ((drawer && drawer.classList.contains("open")) || (searchPanel && searchPanel.style.display === "flex")) {
+            return;
+        }
+
+        if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
+            e.preventDefault();
+            doMove("next");
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
+            e.preventDefault();
+            doMove("prev");
+        }
+    });
+
+    let isWheelLocked = false;
+    window.addEventListener("wheel", (e) => {
+        const drawer = document.getElementById("drawer");
+        const searchPanel = document.getElementById("search-panel");
+        if ((drawer && drawer.classList.contains("open")) || (searchPanel && searchPanel.style.display === "flex")) {
+            return;
+        }
+
+        e.preventDefault();
+        if (isAnimating || isWheelLocked) return;
+
+        isWheelLocked = true;
+
+        if (e.deltaY > 0) {
+            // 向下滚动滚轮：竖排时触发 prev，横排时触发 next
+            doMove(isVMode ? "prev" : "next");
+        } else if (e.deltaY < 0) {
+            // 向上滚动滚轮：竖排时触发 next，横排时触发 prev
+            doMove(isVMode ? "next" : "prev");
+        }
+
+        setTimeout(() => {
+            isWheelLocked = false;
+        }, 180);
+    }, { passive: false });
+
+    window.addEventListener("resize", () => {
+        if (isVMode) {
+            snapToColumn();
+            updateVirtualWindow(true);
+        }
+    });
+
+    function initVirtualChunks(text) {
+        textChunks = [];
+        activeWindow = [-1, -1];
+        if (!text) return;
+
+        let start = 0;
+        while (start < text.length) {
+            let end = start + CHUNK_SIZE;
+            if (end < text.length) {
+                let nextLb = text.indexOf('\n', end);
+                if (nextLb !== -1 && nextLb - end < 500) {
+                    end = nextLb + 1;
+                }
+            } else {
+                end = text.length;
+            }
+            textChunks.push(text.slice(start, end));
+            start = end;
+        }
+
+        area.innerHTML = "";
+        for (let i = 0; i < textChunks.length; i++) {
+            const chunkDiv = document.createElement("div");
+            chunkDiv.className = "v-chunk";
+            chunkDiv.id = "v-chunk-" + i;
+            area.appendChild(chunkDiv);
+        }
+
+        updateVirtualWindow(true);
+
+        if (isVMode) {
+            let totalWidth = 0;
+            let count = 0;
+        
+            for (let i = 0; i < textChunks.length; i++) {
+                const el = document.getElementById("v-chunk-" + i);
+                if (el && el.dataset.rendered === "true" && el.offsetWidth > 0) {
+                    totalWidth += el.offsetWidth;
+                    count++;
+                }
+            }
+        
+            if (count > 0) {
+                const w = totalWidth / count;
+                for (let i = 0; i < textChunks.length; i++) {
+                    const el = document.getElementById("v-chunk-" + i);
+                    if (el && el.dataset.rendered !== "true") {
+                        el.style.width = w + "px";
+                        el.style.height = "100%";
+                    }
+                }
+            }
+        }
+
+        requestAnimationFrame(() => {
+            snapToColumn();
+        });
+    }
+
+    function fitVerticalLayout() {
+        if (!area || !isVMode) return;
+        area.style.paddingLeft = "0px";
+        area.style.paddingRight = "0px";
+    }
+    
+    function updateVirtualWindow(force = false) {
+        if (!textChunks.length || isVirtualUpdating) return;
+
+        const currentPos = isVMode ? Math.abs(area.scrollLeft) : area.scrollTop;
+
+        let currentChunkIdx = 0;
+        let cumulative = 0;
+
+        for (let i = 0; i < textChunks.length; i++) {
+            const el = document.getElementById("v-chunk-" + i);
+            if (!el) continue;
+            const sz = isVMode ? el.offsetWidth : el.offsetHeight;
+            if (currentPos >= cumulative && currentPos < cumulative + sz) {
+                currentChunkIdx = i;
+                break;
+            }
+            cumulative += sz;
+        }
+
+        const startIdx = Math.max(0, currentChunkIdx - 1);
+        const endIdx = Math.min(textChunks.length - 1, currentChunkIdx + 1);
+
+        if (!force && startIdx === activeWindow[0] && endIdx === activeWindow[1]) {
+            return;
+        }
+
+        isVirtualUpdating = true;
+        activeWindow = [startIdx, endIdx];
+
+        for (let i = 0; i < textChunks.length; i++) {
+            const el = document.getElementById("v-chunk-" + i);
+            if (!el) continue;
+
+            if (i >= startIdx && i <= endIdx) {
+                if (el.dataset.rendered !== "true") {
+                    el.style.width = "";
+                    el.style.height = "";
+                    el.innerHTML = renderContent(textChunks[i], i);
+                    el.dataset.rendered = "true";
+                }
+            } else {
+                if (el.dataset.rendered === "true") {
+                    if (isVMode) {
+                        el.style.width = el.offsetWidth + "px";
+                        el.style.height = "100%";
+                    } else {
+                        el.style.height = el.offsetHeight + "px";
+                        el.style.width = "100%";
+                    }
+                    el.innerHTML = "";
+                    el.dataset.rendered = "false";
+                }
+            }
+        }
+        
+        fitVerticalLayout();
+        isVirtualUpdating = false;
+    }
+
+    function convertPunctuation(text) {
+        if (!text) return "";
+        return text.replace(/[“”‘’]/g, (m) => {
+            switch (m) {
+                case '“': return '『';
+                case '”': return '』';
+                case '‘': return '「';
+                case '’': return '」';
+                default: return m;
+            }
+        });
+    }
+
+    function importTxt(input) {
+        const file = input.files[0];
+        if (!file) return;
+        showTip("读取文档...");
+
+        const reader = new FileReader();
+
+        reader.onload = function (e) {
+            const uint8 = new Uint8Array(e.target.result);
+            const isUtf8 = (arr) => {
+                let i = 0;
+                while (i < arr.length) {
+                    if (arr[i] <= 0x7f) i++;
+                    else if (arr[i] >= 0xc2 && arr[i] <= 0xdf) i += 2;
+                    else if (arr[i] >= 0xe0 && arr[i] <= 0xef) i += 3;
+                    else return false;
+                }
+                return true;
+            };
+            const encoding = isUtf8(uint8.slice(0, 1000)) ? "utf-8" : "gb18030";
+
+            const textReader = new FileReader();
+            textReader.onload = (ev) => {
+                let fileName = file.name.replace(/\.[^/.]+$/, "");
+                let displayTitle = fileName.length > 20 ? fileName.substring(0, 20) + "..." : fileName;
+                document.getElementById("main-title").innerText = displayTitle;
+                
+                localStorage.setItem("d_file_name", fileName);
+                rawText = ev.target.result;
+
+                try {
+                    localStorage.setItem("d_content", rawText);
+                } catch (err) {
+                    console.warn("文本过大，未能完全写进 localStorage");
+                }
+
+                initVirtualChunks(rawText);
+
+                area.scrollTop = 0;
+                area.scrollLeft = 0;
+
+                updateProgress();
+                showTip("加载成功");
+                toggleMenu();
+            };
+            textReader.readAsText(file, encoding);
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function openSearch() {
+        document.getElementById("search-panel").style.display = "flex";
+        const input = document.getElementById("search-input");
+        input.value = "";
+        document.getElementById("search-results").innerHTML = "";
+        setTimeout(() => input.focus(), 200);
+    }
+    function closeSearch() {
+        document.getElementById("search-panel").style.display = "none";
+    }
+
+    function executeSearch() {
+        const keyword = document.getElementById("search-input").value.trim();
+        if (!keyword) return;
+        const container = document.getElementById("search-results");
+        container.innerHTML = "";
+        const fullText = rawText;
+        const regex = new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+        let match, count = 0;
+
+        while ((match = regex.exec(fullText)) !== null) {
+            count++;
+            const index = match.index;
+            const start = Math.max(0, index - 20);
+            const end = Math.min(fullText.length, index + keyword.length + 20);
+            let preview = fullText.substring(start, end).replace(/\n/g, " ");
+            const highlightedPreview = preview.replace(new RegExp(keyword, "gi"), `<b>${keyword}</b>`);
+            const percent = ((index / fullText.length) * 100).toFixed(1) + "%";
+
+            const item = document.createElement("div");
+            item.className = "result-item";
+            item.innerHTML = `<div>${count}. ...${highlightedPreview}...</div><span class="result-meta">位置进度: ${percent}</span>`;
+
+            item.onclick = () => scrollToText(index, keyword);
+            container.appendChild(item);
+        }
+
+        if (count === 0) container.innerHTML = "<div style='text-align:center;padding:40px;color:#666;'>未找到匹配的文本内容</div>";
+    }
+
+    function toggleFullScreen() {
+        const headerBar = document.getElementById("header-bar");
+        const anchorCharIdx = getTopRightCharIndex();
+
+        isFullScreen = !isFullScreen;
+
+        if (isFullScreen) {
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else if (document.documentElement.webkitRequestFullscreen) {
+                document.documentElement.webkitRequestFullscreen();
+            }
+        } else {
+            if (document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            }
+        }
+
+        document.body.classList.toggle("fullscreen", isFullScreen);
+        headerBar.classList.toggle("ui-hidden", isFullScreen);
+
+        setTimeout(() => {
+            requestAnimationFrame(() => {
+                reAnchorToTopRight(anchorCharIdx);
+            });
+        }, 100);
+    }
+
+    const handleFullscreenChange = () => {
+        const anchorCharIdx = getTopRightCharIndex();
+        setTimeout(() => {
+            requestAnimationFrame(() => {
+                reAnchorToTopRight(anchorCharIdx);
+            });
+        }, 100);
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+
+    function getTopRightCharIndex() {
+        if (!isVMode) return null;
+        try {
+            const areaRect = area.getBoundingClientRect();
+            const sampleX = areaRect.right - 15;
+            const sampleY = areaRect.top + 35;
+
+            let el = document.elementFromPoint(sampleX, sampleY);
+            if (!el) el = document.elementFromPoint(areaRect.right - 40, areaRect.top + 60);
+            if (!el) return null;
+
+            let lineDiv = el;
+            while (lineDiv && lineDiv.parentElement && !lineDiv.parentElement.classList.contains("v-chunk")) {
+                lineDiv = lineDiv.parentElement;
+            }
+
+            if (lineDiv && lineDiv.textContent) {
+                const cleanText = lineDiv.textContent.replace(/\s+/g, "");
+                if (cleanText.length >= 1) {
+                    const chunkEl = lineDiv.parentElement;
+                    return {
+                        sampleText: cleanText.substring(0, 6),
+                        chunkIdx: chunkEl ? parseInt(chunkEl.id.replace("v-chunk-", "")) : 0
+                    };
+                }
+            }
+        } catch (e) {}
+
+        return { rawScrollLeft: area.scrollLeft };
+    }
+
+    function reAnchorToTopRight(anchor) {
+        if (!isVMode || !anchor) {
+            updateVirtualWindow(true);
+            updateProgress();
+            return;
+        }
+
+        if (anchor.rawScrollLeft !== undefined) {
+            updateVirtualWindow(true);
+            snapToColumn();
+            updateProgress();
+            return;
+        }
+
+        const { sampleText, chunkIdx } = anchor;
+        updateVirtualWindow(true);
+
+        let targetDiv = null;
+        const searchChunks = [chunkIdx, chunkIdx - 1, chunkIdx + 1, chunkIdx - 2, chunkIdx + 2];
+
+        for (let cIdx of searchChunks) {
+            if (cIdx < 0 || cIdx >= textChunks.length) continue;
+            const chunkEl = document.getElementById("v-chunk-" + cIdx);
+            if (!chunkEl) continue;
+
+            const divs = chunkEl.children;
+            for (let div of divs) {
+                const text = div.textContent ? div.textContent.replace(/\s+/g, "") : "";
+                if (text && text.includes(sampleText)) {
+                    targetDiv = div;
+                    break;
+                }
+            }
+            if (targetDiv) break;
+        }
+
+        if (targetDiv) {
+            const areaRect = area.getBoundingClientRect();
+            const divRect = targetDiv.getBoundingClientRect();
+            const diffX = areaRect.right - divRect.right;
+            area.scrollLeft = area.scrollLeft + diffX;
+        }
+
+        updateVirtualWindow(true);
+        snapToColumn();
+        updateProgress();
+    }
+
+    function snapToColumn() {
+        if (!isVMode) return;
+
+        const computedStyle = getComputedStyle(area);
+        const fontSize = parseFloat(computedStyle.fontSize) || 16;
+        const lineHeight = parseFloat(computedStyle.lineHeight) || (fontSize * 1.25);
+        const colWidth = lineHeight;
+
+        let current = area.scrollLeft;
+
+        if (Math.abs(current) < colWidth * 0.5) {
+            area.scrollLeft = 0;
+            return;
+        }
+
+        let snapped = Math.round(current / colWidth) * colWidth;
+        const max = area.scrollWidth - area.clientWidth;
+        snapped = Math.max(-max, Math.min(0, snapped));
+
+        area.scrollLeft = snapped;
+    }
+
+    function scrollToText(charIndex, keyword) {
+        closeSearch();
+
+        let chunkIdx = 0;
+        let accumulatedChar = 0;
+        for (let i = 0; i < textChunks.length; i++) {
+            if (accumulatedChar + textChunks[i].length > charIndex) {
+                chunkIdx = i;
+                break;
+            }
+            accumulatedChar += textChunks[i].length;
+        }
+
+        let targetOffset = 0;
+        for (let i = 0; i < chunkIdx; i++) {
+            const el = document.getElementById("v-chunk-" + i);
+            if (el) targetOffset += isVMode ? el.offsetWidth : el.offsetHeight;
+        }
+
+        if (isVMode) {
+            area.scrollLeft = -targetOffset;
+        } else {
+            area.scrollTop = targetOffset;
+        }
+
+        updateVirtualWindow(true);
+
+        const targetChunkEl = document.getElementById("v-chunk-" + chunkIdx);
+        if (!targetChunkEl) return;
+
+        const relativeCharIndex = charIndex - accumulatedChar;
+        const lines = textChunks[chunkIdx].split("\n");
+
+        let lineIndex = 0;
+        let lineStart = 0;
+
+        for (let i = 0; i < lines.length; i++) {
+            const lineLength = lines[i].length;
+
+            if (relativeCharIndex >= lineStart && relativeCharIndex <= lineStart + lineLength) {
+                lineIndex = i;
+                break;
+            }
+            lineStart += lineLength + 1;
+        }
+
+        const lineDiv = targetChunkEl.children[lineIndex];
+        if (!lineDiv) return;
+
+        const offsetInLine = Math.max(0, relativeCharIndex - lineStart);
+        const walk = document.createTreeWalker(lineDiv, NodeFilter.SHOW_TEXT, null, false);
+
+        let node = null;
+        let n;
+
+        while ((n = walk.nextNode())) {
+            if (n.nodeValue && n.nodeValue.length > 0) {
+                node = n;
+                break;
+            }
+        }
+
+        if (!node) return;
+
+        const nodeText = node.nodeValue || "";
+        let offset = offsetInLine;
+
+        if (nodeText.substr(offset, keyword.length) !== keyword) {
+            const found = nodeText.indexOf(keyword);
+            if (found !== -1) {
+                offset = found;
+            } else {
+                const convertedKeyword = isVMode ? convertPunctuation(keyword) : keyword;
+                const convertedFound = nodeText.indexOf(convertedKeyword);
+
+                if (convertedFound !== -1) {
+                    offset = convertedFound;
+                } else {
+                    return;
+                }
+            }
+        }
+
+        const range = document.createRange();
+        range.setStart(node, offset);
+        range.setEnd(node, Math.min(offset + keyword.length, nodeText.length));
+
+        const rect = range.getBoundingClientRect();
+        const areaRect = area.getBoundingClientRect();
+
+        if (isVMode) {
+            const target = rect.left - areaRect.left + area.scrollLeft;
+            area.scrollLeft = target - area.clientWidth * 0.4;
+        } else {
+            const target = rect.top - areaRect.top + area.scrollTop;
+            area.scrollTop = target - area.clientHeight * 0.3;
+        }
+
+        const span = document.createElement("span");
+        span.className = "highlight-flash";
+
+        try {
+            range.surroundContents(span);
+            setTimeout(() => {
+                const p = span.parentNode;
+                if (p) {
+                    while (span.firstChild) p.insertBefore(span.firstChild, span);
+                    p.removeChild(span);
+                }
+            }, 3000);
+        } catch (e) {}
+
+        updateVirtualWindow();
+        updateProgress();
+        snapToColumn();
+    }
+
+    function doMove(dir) {
+        if (!isVMode) {
+            const lineHeight = parseFloat(getComputedStyle(area).lineHeight);
+            area.scrollTop = Math.round(area.scrollTop / lineHeight) * lineHeight;
+        } else {
+            snapToColumn();
+        }
+        if (isAnimating) return;
+
+        isAnimating = true;
+
+        if (animMode === "none") {
+            const style = getComputedStyle(area);
+            const lineHeight = parseFloat(style.lineHeight);
+
+            if (!isVMode) {
+                const paddingTop = parseFloat(style.paddingTop);
+                const usableHeight = area.clientHeight - paddingTop;
+                const fullLines = Math.floor(usableHeight / lineHeight);
+                const moveLines = Math.max(1, Math.floor(fullLines));
+                const step = moveLines * lineHeight;
+
+                area.scrollTop += dir === "next" ? step : -step;
+                area.scrollTop = Math.round(area.scrollTop / lineHeight) * lineHeight;
+            } else {
+                const step = Math.floor(area.clientWidth);
+                area.scrollLeft += dir === "next" ? -step : step;
+                snapToColumn();
+            }
+
+            updateVirtualWindow();
+            updateProgress();
+            isAnimating = false;
+            return;
+        }
+
+        const style = getComputedStyle(area);
+        const lh = parseFloat(style.lineHeight);
+        const paddingTop = parseFloat(style.paddingTop);
+
+        const usableHeight = Math.max(0, area.clientHeight - paddingTop);
+        const lines = Math.max(1, Math.floor(usableHeight / lh));
+        const vh = lines * lh;
+        const vw = area.clientWidth;
+
+        let start = isVMode ? area.scrollLeft : area.scrollTop;
+        let target = !isVMode ? start + (dir === "next" ? vh : -vh) : start + (dir === "next" ? -vw : vw);
+
+        const max = isVMode ? area.scrollWidth - area.clientWidth : area.scrollHeight - area.clientHeight;
+
+        if (!isVMode) {
+            target = Math.max(0, Math.min(max, target));
+        } else {
+            target = Math.max(-max, Math.min(0, target));
+        }
+
+        const duration = animMode === "flat" ? 120 : 180;
+        const startTime = performance.now();
+
+        function animate(now) {
+            const progress = Math.min((now - startTime) / duration, 1);
+            let ease = animMode === "flat" ? progress * progress : progress; 
+            let current = start + (target - start) * ease;
+            
+            if (animMode === "drag") {
+                current = target + (start - target) * (1 - ease * ease);
+            }
+
+            if (!isVMode) {
+                area.scrollTop = current;
+            } else {
+                area.scrollLeft = current;
+            }
+
+            if (progress < 1) {
+                requestAnimationFrame(animate);
+            } else {
+                if (!isVMode) {
+                    const lineHeight = parseFloat(getComputedStyle(area).lineHeight);
+                    area.scrollTop = Math.round(target / lineHeight) * lineHeight;
+                } else {
+                    snapToColumn();
+                }
+
+                area.style.opacity = "1";
+                isAnimating = false;
+                updateVirtualWindow();
+                updateProgress();
+            }
+        }
+
+        requestAnimationFrame(animate);
+    }
+
+    function showTip(text) {
+        let tip = document.getElementById("tip");
+        if (!tip) {
+            tip = document.createElement("div");
+            tip.id = "tip";
+            document.body.appendChild(tip);
+        }
+
+        tip.innerText = text;
+        tip.style.display = "flex";
+        tip.style.left = "50%";
+        tip.style.right = "auto";
+        tip.style.transform = "translate(-50%, -50%)";
+
+        if (window.tipTimer) clearTimeout(window.tipTimer);
+        window.tipTimer = setTimeout(() => {
+            tip.style.display = "none";
+        }, 800);
+    }
+
+    function restoreReadProgress(progress) {
+        if (!isVMode) {
+            const max = area.scrollHeight - area.clientHeight;
+            area.scrollTop = progress * max;
+
+            const lh = parseFloat(getComputedStyle(area).lineHeight);
+            area.scrollTop = Math.round(area.scrollTop / lh) * lh;
+        } else {
+            const max = area.scrollWidth - area.clientWidth;
+            area.scrollLeft = -progress * max;
+
+            snapToColumn();
+        }
+        updateVirtualWindow(true);
+    }
+
+    function updateCustomColor(type, val) {
+        const r = document.documentElement;
+        if (type === "bg_c") {
+            r.style.setProperty("--bg", val);
+            document.getElementById("p-bg").value = val;
+            localStorage.setItem("d_custom_bg_c", val);
+        }
+        if (type === "tx_c") {
+            r.style.setProperty("--text", val);
+            document.getElementById("p-tx").value = val;
+            localStorage.setItem("d_custom_tx_c", val);
+        }
+        if (type === "ac_c") {
+            r.style.setProperty("--accent", val);
+            document.getElementById("p-ac").value = val;
+            localStorage.setItem("d_custom_ac_c", val);
+        }
+        
+        localStorage.setItem("d_preset", "custom");
+        
+        ["t-dark", "t-day", "t-custom"].forEach((id) => {
+            const btn = document.getElementById(id);
+            if (btn) btn.classList.remove("active");
+        });
+        const cBtn = document.getElementById("t-custom");
+        if (cBtn) cBtn.classList.add("active");
+    }
+
+    function update(type, val) {
+        const anchorCharIdx = getTopRightCharIndex();
+        const r = document.documentElement;
+        
+        if (type === "sz") {
+            r.style.setProperty("--font-size", val + "px");
+            document.getElementById("val-sz").innerText = parseFloat(val).toFixed(2);
+            document.getElementById("sl-sz").value = val;
+        }
+        if (type === "lh") {
+            r.style.setProperty("--line-height", val);
+            document.getElementById("val-lh").innerText = parseFloat(val).toFixed(3);
+            document.getElementById("sl-lh").value = val * 100;
+        }
+        if (type === "ls") {
+            r.style.setProperty("--letter-spacing", val + "px");
+            document.getElementById("val-ls").innerText = parseFloat(val).toFixed(2);
+            document.getElementById("sl-ls").value = val;
+        }
+        if (type === "pd") {
+            r.style.setProperty("--side-padding", val + "px");
+            document.getElementById("val-pd").innerText = val;
+            document.getElementById("sl-pd").value = val;
+        }
+        if (type === "pt") {
+            r.style.setProperty("--v-padding-top", val + "px");
+            document.getElementById("val-pt").innerText = val;
+            document.getElementById("sl-pt").value = val;
+        }
+        if (type === "pb") {
+            r.style.setProperty("--v-padding-bottom", val + "px");
+            document.getElementById("val-pb").innerText = val;
+            document.getElementById("sl-pb").value = val;
+        }
+        
+        localStorage.setItem("d_" + type, val);
+
+        requestAnimationFrame(() => {
+            fitVerticalLayout();
+            reAnchorToTopRight(anchorCharIdx);
+        });
+    }
+
+    function clearPresetState() {
+        localStorage.setItem("d_preset", "custom");
+        ["t-dark", "t-day"].forEach((id) => {
+            const btn = document.getElementById(id);
+            if (btn) btn.classList.remove("active");
+        });
+    }
+
+    function initStyles() {
+        const r = document.documentElement;
+        const getCssVar = (name) => getComputedStyle(r).getPropertyValue(name).trim();
+    
+        const sz = localStorage.getItem("d_sz") || getCssVar("--font-size").replace("px", "");
+        const lh = localStorage.getItem("d_lh") || getCssVar("--line-height");
+        const ls = localStorage.getItem("d_ls") || getCssVar("--letter-spacing").replace("px", "");
+        const pd = localStorage.getItem("d_pd") || getCssVar("--side-padding").replace("px", "");
+        const pt = localStorage.getItem("d_pt") || getCssVar("--v-padding-top").replace("px", "");
+        const pb = localStorage.getItem("d_pb") || getCssVar("--v-padding-bottom").replace("px", "");
+        
+        r.style.setProperty("--font-size", sz + "px");
+        r.style.setProperty("--line-height", lh);
+        r.style.setProperty("--letter-spacing", ls + "px");
+        r.style.setProperty("--side-padding", pd + "px");
+        r.style.setProperty("--v-padding-top", pt + "px");
+        r.style.setProperty("--v-padding-bottom", pb + "px");
+
+        if (document.getElementById("val-sz")) document.getElementById("val-sz").innerText = parseFloat(sz).toFixed(2);
+        if (document.getElementById("val-lh")) document.getElementById("val-lh").innerText = parseFloat(lh).toFixed(3);
+        if (document.getElementById("val-ls")) document.getElementById("val-ls").innerText = parseFloat(ls).toFixed(2);
+        if (document.getElementById("val-pd")) document.getElementById("val-pd").innerText = pd;
+        if (document.getElementById("val-pt")) document.getElementById("val-pt").innerText = pt;
+        if (document.getElementById("val-pb")) document.getElementById("val-pb").innerText = pb;
+
+        const savedPreset = localStorage.getItem("d_preset") || "dark";
+        setPreset(savedPreset);
+    }
+
+    function setPreset(t) {
+        const r = document.documentElement;
+        let bg_c, tx_c, ac_c;
+
+        if (t === "dark") {
+            bg_c = "#000000"; tx_c = "#e8ecf2"; ac_c = "#49c4f8";
+            document.documentElement.setAttribute("data-preset", "dark");
+        } else if (t === "day") {
+            bg_c = "#f7f9fc"; tx_c = "#010203"; ac_c = "#43E7EC";
+            document.documentElement.setAttribute("data-preset", "day");
+        } else if (t === "custom") {
+            bg_c = localStorage.getItem("d_custom_bg_c") || "#0d0e12";
+            tx_c = localStorage.getItem("d_custom_tx_c") || "#f9f200";
+            ac_c = localStorage.getItem("d_custom_ac_c") || "#ae82e6";
+            document.documentElement.setAttribute("data-preset", "custom");
+        }
+
+        r.style.setProperty("--bg", bg_c);
+        r.style.setProperty("--text", tx_c);
+        r.style.setProperty("--accent", ac_c);
+
+        if (document.getElementById("p-bg")) document.getElementById("p-bg").value = bg_c;
+        if (document.getElementById("p-tx")) document.getElementById("p-tx").value = tx_c;
+        if (document.getElementById("p-ac")) document.getElementById("p-ac").value = ac_c;
+
+        localStorage.setItem("d_preset", t);
+
+        ["t-dark", "t-day", "t-custom"].forEach((id) => {
+            const btn = document.getElementById(id);
+            if (btn) btn.classList.remove("active");
+        });
+        const currentBtn = document.getElementById("t-" + t);
+        if (currentBtn) currentBtn.classList.add("active");
+    }
+
+    function updateProgress() {
+        const total = isVMode ? area.scrollWidth - area.clientWidth : area.scrollHeight - area.clientHeight;
+        const current = isVMode ? Math.abs(area.scrollLeft) : area.scrollTop;
+        const p = total > 0 ? Math.min(1, Math.max(0, current / total)) : 0;
+
+        progBar.style.width = (p * 100).toFixed(1) + "%";
+        progTxt.innerText = (p * 100).toFixed(1) + "%";
+
+        localStorage.setItem("d_progress", p);
+    }
+
+    function handleDrag(e) {
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+
+        const startX = e.clientX;
+        const startScrollLeft = area.scrollLeft;
+        const startScrollTop = area.scrollTop;
+        const total = isVMode ? (area.scrollWidth - area.clientWidth) : (area.scrollHeight - area.clientHeight);
+        const winWidth = window.innerWidth;
+
+        let isDragged = false;
+
+        const move = (ev) => {
+            if (ev.cancelable) ev.preventDefault();
+
+            const deltaX = ev.clientX - startX;
+            if (Math.abs(deltaX) > 2) {
+                isDragged = true;
+            }
+
+            if (isVMode) {
+                let target = startScrollLeft + deltaX * (total / winWidth);
+                target = Math.max(-total, Math.min(0, target));
+                area.scrollLeft = target;
+            } else {
+                let target = startScrollTop + deltaX * (total / winWidth);
+                target = Math.max(0, Math.min(total, target));
+                area.scrollTop = target;
+            }
+
+            updateVirtualWindow();
+            updateProgress();
+        };
+
+        const stop = (ev) => {
+            window.removeEventListener("mousemove", move);
+            window.removeEventListener("mouseup", stop);
+
+            if (!isDragged) {
+                const clickX = ev.clientX || startX;
+                const ratio = Math.max(0, Math.min(1, clickX / winWidth));
+                if (isVMode) {
+                    area.scrollLeft = -total * (1 - ratio);
+                } else {
+                    area.scrollTop = total * ratio;
+                }
+                updateVirtualWindow();
+                updateProgress();
+            }
+
+            snapToColumn();
+        };
+
+        window.addEventListener("mousemove", move);
+        window.addEventListener("mouseup", stop);
+    }
+
+    function toggleVMode() {
+        const getRatio = () => {
+            const total = isVMode ? area.scrollWidth - area.clientWidth : area.scrollHeight - area.clientHeight;
+            const current = isVMode ? Math.abs(area.scrollLeft) : area.scrollTop;
+            return total > 0 ? current / total : 0;
+        };
+
+        const ratio = getRatio();
+        isVMode = !isVMode;
+
+        if (isVMode) {
+            area.classList.add("v-mode");
+            progBar.classList.add("v-mode-bar");
+        } else {
+            area.classList.remove("v-mode");
+            progBar.classList.remove("v-mode-bar");
+            area.style.paddingLeft = "";
+            area.style.paddingRight = "";
+        }
+
+        initVirtualChunks(rawText);
+        localStorage.setItem("d_vmode", isVMode);
+
+        setTimeout(() => {
+            const totalAfter = isVMode ? area.scrollWidth - area.clientWidth : area.scrollHeight - area.clientHeight;
+
+            if (isVMode) {
+                area.scrollLeft = -totalAfter * ratio;
+            } else {
+                area.scrollTop = totalAfter * ratio;
+            }
+            updateVirtualWindow(true);
+            updateProgress();
+            snapToColumn();
+        }, 100);
+    }
+
+    function toggleMenu(e) {
+        if (e) e.stopPropagation();
+        const drawer = document.getElementById("drawer");
+        const overlay = document.getElementById("overlay");
+        
+        drawer.classList.toggle("open");
+        overlay.style.display = drawer.classList.contains("open") ? "block" : "none";
+    }
+
+    function triggerOriginalFile() {
+        const fileIn = document.getElementById("file-in");
+        if (fileIn) fileIn.click();
+    }
+
+    function setEffect(m) {
+        animMode = m;
+        localStorage.setItem("d_anim", m);
+
+        isAnimating = false;
+
+        ["m-none", "m-flat", "m-drag"].forEach((id) => {
+            const btn = document.getElementById(id);
+            if (btn) btn.classList.remove("active");
+        });
+
+        const targetId = "m-" + m;
+        const btn = document.getElementById(targetId);
+        if (btn) btn.classList.add("active");
+    }
+
+    window.onload = () => {
+        initStyles();
+
+        const savedVMode = localStorage.getItem("d_vmode");
+        isVMode = savedVMode !== null ? (savedVMode === "true") : true;
+
+        rawText = localStorage.getItem("d_content") || "请导入或注入文本。";
+
+        if (isVMode) {
+            area.classList.add("v-mode");
+            progBar.classList.add("v-mode-bar");
+        } else {
+            area.classList.remove("v-mode");
+            progBar.classList.remove("v-mode-bar");
+        }
+
+        initVirtualChunks(rawText);
+
+        const savedFontData = localStorage.getItem("d_custom_font_data");
+        const savedFontName = localStorage.getItem("d_custom_font_name");
+        if (savedFontData && savedFontName) {
+            applyFont(savedFontName, savedFontData);
+        }
+
+        let savedName = localStorage.getItem("d_file_name");
+        if (savedName) {
+            let displayTitle = savedName.length > 20 ? savedName.substring(0, 20) + "..." : savedName;
+            document.getElementById("main-title").innerText = displayTitle;
+        }
+        setEffect(animMode);
+
+        const savedPreset = localStorage.getItem("d_preset");
+        if (savedPreset && savedPreset !== "custom") {
+            ["t-dark", "t-day"].forEach((id) => {
+                const btn = document.getElementById(id);
+                if (btn) btn.classList.remove("active");
+            });
+            const activePresetBtn = document.getElementById("t-" + savedPreset);
+            if (activePresetBtn) activePresetBtn.classList.add("active");
+        } else {
+            clearPresetState();
+        }
+
+        setTimeout(() => {
+            const p = parseFloat(localStorage.getItem("d_progress") || 0);
+            restoreReadProgress(p);
+            updateProgress();
+            snapToColumn();
+        }, 150);
+    };
+
+    area.onscroll = () => {
+        updateVirtualWindow();
+        updateProgress();
+    };
+
+    function renderContent(text, chunkIdx = -1) {
+        if (!text) return "";
+        if (isVMode) {
+            text = convertPunctuation(text);
+        }
+
+        const escapeHtml = (str) => str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+        const lines = text.split("\n");
+        let html = "";
+
+        for (let i = 0; i < lines.length; i++) {
+            const currentLine = lines[i];
+            const trimmed = currentLine.trim();
+
+            if (!trimmed) {
+                html += "<div>&nbsp;</div>";
+                continue;
+            }
+            const isCurrentTop = !/^[ \t\u3000]/.test(currentLine);
+            const isShortEnough = trimmed.length <= 24;
+
+            let prevLine = "";
+            if (i > 0) {
+                prevLine = lines[i - 1];
+            } else if (chunkIdx > 0 && textChunks[chunkIdx - 1]) {
+                const prevChunkLines = textChunks[chunkIdx - 1].split("\n");
+                prevLine = prevChunkLines[prevChunkLines.length - 1];
+            }
+            const isPrevEmpty = !prevLine.trim();
+
+            let nextLine = "";
+            let nextIdx = i + 1;
+           
+            while (nextIdx < lines.length && !lines[nextIdx].trim()) {
+                nextIdx++;
+            }
+           
+            if (nextIdx < lines.length) {
+                nextLine = lines[nextIdx];
+            } else if (
+                chunkIdx !== -1 &&
+                chunkIdx < textChunks.length - 1 &&
+                textChunks[chunkIdx + 1]
+            ) {
+                const nextText = textChunks[chunkIdx + 1];
+                const firstLineEnd = nextText.indexOf("\n");
+           
+                if (firstLineEnd !== -1) {
+                    nextLine = nextText.substring(0, firstLineEnd);
+                } else {
+                    nextLine = nextText;
+                }
+            }
+            const isNextIndent = /^(?:[ \t\u3000\u00a0]+)/.test(nextLine);
+            const condition2 = isCurrentTop && isPrevEmpty && isNextIndent;
+
+            if (condition2 && isShortEnough) {
+                html += `<div style="font-weight: bold;">${escapeHtml(currentLine)}</div>`;
+            } else {
+                html += `<div>${escapeHtml(currentLine)}</div>`;
+            }
+        }
+        return html;
+    }
+</script>
+</body>
+</html>

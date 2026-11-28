@@ -37,7 +37,6 @@
             -webkit-tap-highlight-color: transparent;
         }
 
-        /* 滚动条美化 */
         ::-webkit-scrollbar {
             width: 6px;
             height: 6px;
@@ -69,7 +68,6 @@
             transition: background-color 0.3s ease;
         }
 
-        /* 提示 Toast */
         #tip {
             position: fixed;
             top: 50%;
@@ -116,7 +114,6 @@
             opacity: var(--brightness-mask);
         }
 
-        /* 底部进度条组件 */
         #prog-container {
             position: fixed;
             bottom: 0;
@@ -140,14 +137,12 @@
             transition: width 0.15s ease-out;
             border-radius: 0 2px 2px 0;
         }
-        /* 竖排模式下，将进度条的起点改为屏幕右侧 */
         #read-progress-bar.v-mode-bar {
             left: auto !important;
             right: 0 !important;
             border-radius: 2px 0 0 2px !important;
         }
 
-        /* 顶部导航栏 */
         .header {
             height: 45px;
             background: var(--header);
@@ -234,7 +229,6 @@
             border-color: var(--accent);
         }
 
-        /* 搜索面板 */
         #search-panel {
             position: fixed;
             inset: 0;
@@ -353,7 +347,6 @@
             transition: 0.4s;
         }
 
-        /* 视口与核心阅读区域 */
         #viewport {
             flex: 1;
             width: 100%;
@@ -424,13 +417,11 @@
             box-sizing: border-box;
         }
 
-        /* 只平移各个竖排文字分块，不移动 #note-area 本身，避免外层裁切阅读区域 */
         #note-area.v-mode > .v-chunk {
             transform: translate3d(var(--v-offset-x), 0, 0);
             -webkit-transform: translate3d(var(--v-offset-x), 0, 0);
         }
 
-        /* 侧边设置抽屉 Drawer */
         .drawer {
             position: fixed;
             top: 0;
@@ -479,11 +470,10 @@
             letter-spacing: 0.5px;
         }
 
-        /* 分组小标题（颜色稍微调亮） */
         .option-title {
             font-size: 12px;
             font-weight: 600;
-            color: #a0a7b4; /* 原 #888，适当提高对比度 */
+            color: #a0a7b4; 
             margin: 20px 0 10px;
             text-transform: uppercase;
             letter-spacing: 1px;
@@ -503,12 +493,11 @@
             grid-template-columns: repeat(3, 1fr);
             gap: 8px;
         }
-        /* 选项按钮文字（颜色稍微调亮） */
         .mode-btn {
             padding: 9px 4px;
             border: 1px solid var(--card-border);
             background: var(--card-bg);
-            color: #c4c9d4; /* 原 #aaa，轻微调亮 */
+            color: #c4c9d4; 
             text-align: center;
             border-radius: 8px;
             font-size: 13px;
@@ -528,10 +517,9 @@
             box-shadow: 0 0 10px var(--accent-glow);
         }
 
-        /* 设置卡片容器及描述文字（颜色稍微调亮） */
         .control-group {
             margin-bottom: 14px;
-            color: #c4c9d4; /* 原 #aaa，轻微调亮 */
+            color: #c4c9d4; 
             font-size: 13px;
             background: var(--card-bg);
             padding: 10px 12px;
@@ -548,7 +536,6 @@
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         }
 
-        /* 范围选择器 Slider 美化 */
         input[type="range"] {
             -webkit-appearance: none;
             appearance: none;
@@ -587,7 +574,7 @@
         .color-item {
             text-align: center;
             font-size: 11px;
-            color: #a0a7b4; /* 原 #888，轻微调亮 */
+            color: #a0a7b4; 
         }
         input[type="color"] {
             display: block;
@@ -617,13 +604,12 @@
             text-align: center;
         }
 
-        /* 侧边栏底部的快捷链接按钮（风格与文字同步调亮） */
         .menu-link {
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
-            color: #c4c9d4; /* 原 #aaa，轻微调亮 */
+            color: #c4c9d4; 
             margin-top: 8px;
             font-size: 13px;
             font-weight: 500;

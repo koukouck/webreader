@@ -23,6 +23,7 @@
             --side-padding: 3px;        /* 横排阅读时的左右两侧边距 */
             --v-padding-top: 3px;       /* 竖排阅读时的顶部内边距 */
             --v-padding-bottom: 5px;    /* 竖排阅读时的底部内边距 */
+            --v-offset-x: 0px;          /* 竖排文字视觉左右微调，不改变滚动布局 */
         
             /* 系统与界面控件配置 */
             --brightness-mask: 0;       /* 夜间护眼/亮度调节遮罩层的透明度 (0 ~ 1) */
@@ -423,6 +424,12 @@
             box-sizing: border-box;
         }
 
+        /* 只平移各个竖排文字分块，不移动 #note-area 本身，避免外层裁切阅读区域 */
+        #note-area.v-mode > .v-chunk {
+            transform: translate3d(var(--v-offset-x), 0, 0);
+            -webkit-transform: translate3d(var(--v-offset-x), 0, 0);
+        }
+
         /* 侧边设置抽屉 Drawer */
         .drawer {
             position: fixed;
@@ -721,11 +728,15 @@
     <div class="option-title">细致调节</div>
     <div class="control-group">
         <div class="control-group-title"><span>字号</span><b id="val-sz">35.85</b></div>
-        <input type="range" id="sl-sz" min="10" max="51" value="35.85" step="0.05" oninput="update('sz', this.value)" />
+        <input type="range" id="sl-sz" min="10" max="81" value="35.85" step="0.05" oninput="update('sz', this.value)" />
     </div>
     <div class="control-group">
         <div class="control-group-title"><span>行距</span><b id="val-lh">1.259</b></div>
         <input type="range" id="sl-lh" min="100" max="150" value="126" step="0.1" oninput="update('lh', this.value / 100)" />
+    </div>
+    <div class="control-group">
+        <div class="control-group-title"><span>竖排－左右位置</span><b id="val-vx">0 px</b></div>
+        <input type="range" id="sl-vx" min="-100" max="100" step="1" value="0" oninput="update('vx', this.value)" />
     </div>
     <div class="control-group">
         <div class="control-group-title"><span>字距</span><b id="val-ls">0.00</b></div>
@@ -915,10 +926,10 @@
 
         if (e.deltaY > 0) {
             // 向下滚动滚轮：竖排时触发 prev，横排时触发 next
-            doMove(isVMode ? "prev" : "next");
+            doMove("next");
         } else if (e.deltaY < 0) {
             // 向上滚动滚轮：竖排时触发 next，横排时触发 prev
-            doMove(isVMode ? "next" : "prev");
+            doMove("prev");
         }
 
         setTimeout(() => {
@@ -1316,6 +1327,15 @@
             accumulatedChar += textChunks[i].length;
         }
 
+        // 1. 强制保证目标 Chunk 已被渲染
+        const targetChunkEl = document.getElementById("v-chunk-" + chunkIdx);
+        if (targetChunkEl && targetChunkEl.dataset.rendered !== "true") {
+            targetChunkEl.style.width = "";
+            targetChunkEl.style.height = "";
+            targetChunkEl.innerHTML = renderContent(textChunks[chunkIdx], chunkIdx);
+            targetChunkEl.dataset.rendered = "true";
+        }
+
         let targetOffset = 0;
         for (let i = 0; i < chunkIdx; i++) {
             const el = document.getElementById("v-chunk-" + i);
@@ -1330,7 +1350,6 @@
 
         updateVirtualWindow(true);
 
-        const targetChunkEl = document.getElementById("v-chunk-" + chunkIdx);
         if (!targetChunkEl) return;
 
         const relativeCharIndex = charIndex - accumulatedChar;
@@ -1341,7 +1360,6 @@
 
         for (let i = 0; i < lines.length; i++) {
             const lineLength = lines[i].length;
-
             if (relativeCharIndex >= lineStart && relativeCharIndex <= lineStart + lineLength) {
                 lineIndex = i;
                 break;
@@ -1349,46 +1367,42 @@
             lineStart += lineLength + 1;
         }
 
-        const lineDiv = targetChunkEl.children[lineIndex];
-        if (!lineDiv) return;
-
-        const offsetInLine = Math.max(0, relativeCharIndex - lineStart);
-        const walk = document.createTreeWalker(lineDiv, NodeFilter.SHOW_TEXT, null, false);
-
+        // 2. 寻找匹配节点（带全局 fallback 机制，避免直接退出）
         let node = null;
-        let n;
+        let offset = 0;
+        const targetKeyword = isVMode ? convertPunctuation(keyword) : keyword;
 
-        while ((n = walk.nextNode())) {
-            if (n.nodeValue && n.nodeValue.length > 0) {
-                node = n;
-                break;
+        function findInDiv(div) {
+            if (!div) return false;
+            const walk = document.createTreeWalker(div, NodeFilter.SHOW_TEXT, null, false);
+            let n;
+            while ((n = walk.nextNode())) {
+                const text = n.nodeValue || "";
+                let found = text.indexOf(keyword);
+                if (found === -1) found = text.indexOf(targetKeyword);
+                if (found !== -1) {
+                    node = n;
+                    offset = found;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // 优先在预测行查找，查不到则全局扫描该 Chunk
+        let lineDiv = targetChunkEl.children[lineIndex];
+        if (!findInDiv(lineDiv)) {
+            for (let child of targetChunkEl.children) {
+                if (findInDiv(child)) break;
             }
         }
 
         if (!node) return;
 
-        const nodeText = node.nodeValue || "";
-        let offset = offsetInLine;
-
-        if (nodeText.substr(offset, keyword.length) !== keyword) {
-            const found = nodeText.indexOf(keyword);
-            if (found !== -1) {
-                offset = found;
-            } else {
-                const convertedKeyword = isVMode ? convertPunctuation(keyword) : keyword;
-                const convertedFound = nodeText.indexOf(convertedKeyword);
-
-                if (convertedFound !== -1) {
-                    offset = convertedFound;
-                } else {
-                    return;
-                }
-            }
-        }
-
+        // 3. 计算并定位
         const range = document.createRange();
         range.setStart(node, offset);
-        range.setEnd(node, Math.min(offset + keyword.length, nodeText.length));
+        range.setEnd(node, Math.min(offset + keyword.length, node.nodeValue.length));
 
         const rect = range.getBoundingClientRect();
         const areaRect = area.getBoundingClientRect();
@@ -1411,8 +1425,9 @@
                 if (p) {
                     while (span.firstChild) p.insertBefore(span.firstChild, span);
                     p.removeChild(span);
+                    p.normalize(); // 4. 恢复节点合并，防止破坏 DOM 结构
                 }
-            }, 3000);
+            }, 700); // <-- 这里的 700 代表 700 毫秒（即0.7 秒
         } catch (e) {}
 
         updateVirtualWindow();
@@ -1579,8 +1594,18 @@
     }
 
     function update(type, val) {
-        const anchorCharIdx = getTopRightCharIndex();
         const r = document.documentElement;
+
+        // 位置微调只改变分块的视觉位置，不触发布局重算或阅读锚点恢复。
+        if (type === "vx") {
+            r.style.setProperty("--v-offset-x", val + "px");
+            document.getElementById("val-vx").innerText = val + " px";
+            document.getElementById("sl-vx").value = val;
+            localStorage.setItem("d_vx", val);
+            return;
+        }
+
+        const anchorCharIdx = getTopRightCharIndex();
         
         if (type === "sz") {
             r.style.setProperty("--font-size", val + "px");
@@ -1639,6 +1664,7 @@
         const pd = localStorage.getItem("d_pd") || getCssVar("--side-padding").replace("px", "");
         const pt = localStorage.getItem("d_pt") || getCssVar("--v-padding-top").replace("px", "");
         const pb = localStorage.getItem("d_pb") || getCssVar("--v-padding-bottom").replace("px", "");
+        const vx = localStorage.getItem("d_vx") || "0";
         
         r.style.setProperty("--font-size", sz + "px");
         r.style.setProperty("--line-height", lh);
@@ -1646,7 +1672,10 @@
         r.style.setProperty("--side-padding", pd + "px");
         r.style.setProperty("--v-padding-top", pt + "px");
         r.style.setProperty("--v-padding-bottom", pb + "px");
+        r.style.setProperty("--v-offset-x", vx + "px");
 
+        if (document.getElementById("val-vx")) document.getElementById("val-vx").innerText = vx + " px";
+        if (document.getElementById("sl-vx")) document.getElementById("sl-vx").value = vx;
         if (document.getElementById("val-sz")) document.getElementById("val-sz").innerText = parseFloat(sz).toFixed(2);
         if (document.getElementById("val-lh")) document.getElementById("val-lh").innerText = parseFloat(lh).toFixed(3);
         if (document.getElementById("val-ls")) document.getElementById("val-ls").innerText = parseFloat(ls).toFixed(2);
